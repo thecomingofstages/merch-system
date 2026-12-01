@@ -43,7 +43,7 @@ apps/
 |---|---|---|
 | Shop list | Header with cart count, promotion sets first (`PromotionCard` grid, `PromotionPopup`), one section per shop, `ProductCard` grid; each card has "ดูรายละเอียด" and "ใส่ตะกร้า" (opens the popup with its add button focused) and a badge with the number in the cart (products: single items; sets: sets); `CartTicket` at the bottom | 1.3 |
 | Product popup | `ProductPopup` | 1.1 |
-| Checkout ① details | Sprint 1: plain form. Sprint 2: Google sign-in, or "หรือกรอกข้อมูลด้วยตัวเอง" to type the details, email included (D23; inside Instagram, Facebook, LINE and TikTok only the typed form shows, as Google blocks sign-in there). Signed in: autofill from `/me` (all fields editable, email read-only), postcode → tambon dropdown → amphoe/province auto, details field, live address preview with `formatThaiAddress()` | 1.4, 2.1, 2.3 |
+| Checkout ① details | Sprint 1: plain form. Sprint 2: Google sign-in, or the button "กรอกข้อมูลด้วยตัวเอง" next to it to type the details, email included (D23; inside Instagram, Facebook, LINE and TikTok only the typed form shows, as Google blocks sign-in there). Signed in: autofill from `/me` (all fields editable, email read-only), postcode → tambon dropdown → amphoe/province auto, details field, live address preview with `formatThaiAddress()` | 1.4, 2.1, 2.3 |
 | Checkout ② payment | `PaymentQR` with a total quoted again on the way to ②, "Upload slip" → `readSlipQr` → show read / not read. If the QR can't be read, "Place order" stays disabled (D5). | 1.5 |
 | Usage statistics (shop) | `lib/analytics.ts`: `track(step, productIds)` sends nothing without a recorded yes; impressions are cards at least half on screen (once per product per page), views are opened popups, then add to cart, checkout reached, order placed; batched every 3 s and on leaving the page, through the shop's `/api` (D21) | D21 |
 | Usage-statistics banner (every shop page) | Non-blocking card at the bottom, above the cart ticket: what is tracked and why, a link to `/privacy#analytics`, "ไม่ยอมรับ" and "ยอมรับ" in the same style. Shown until answered for the current policy version; the footer button "การเก็บสถิติการใช้งาน" shows it again (D20) | D20 |
@@ -148,7 +148,7 @@ The shop is in Thai only. The English column below is for the team (what each li
 | Checkout steps | ① กรอกข้อมูล · ② ชำระเงิน · ③ ยืนยันคำสั่งซื้อ | Your details · Payment · Confirm order |
 | Back, Next | กลับ · ถัดไป | Back · Next |
 | Sign in | เข้าสู่ระบบด้วย Google ก่อนกรอกข้อมูล | Sign in with Google to fill in your details |
-| Type details instead (D23) | หรือกรอกข้อมูลด้วยตัวเอง | Or fill in your details yourself |
+| Type details instead (D23), a button next to Google's | กรอกข้อมูลด้วยตัวเอง | Fill in your details yourself |
 | Under the typed email (D23) | กรุณาตรวจสอบความถูกต้อง | Please check it is correct |
 | Too many orders (D23) | มีออเดอร์มากเกินไปในเครือข่ายนี้ กรุณาลองอีกครั้ง | Too many orders from this network, please try again |
 | Signed out mid-order | หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบอีกครั้ง | You were signed out. Please sign in again. |
