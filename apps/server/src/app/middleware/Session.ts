@@ -18,20 +18,15 @@ function readCookie(header: string | undefined, name: string): string | null {
   return null;
 }
 
-export const Session: RequestHandler = (req, res, next) => {
-  const token = readCookie(req.get("cookie"), appConf.sessionCookie);
-  const userId = token && readSessionToken(token, getConfig(req).SESSION_SECRET);
-  if (!userId) return next(ApiError.unauthorized("Please sign in"));
-  res.locals.user_id = userId;
-  next();
-};
-
 /** Like Session, but without a valid session the request goes on with no user (D23: orders typed by hand). */
 export const OptionalSession: RequestHandler = (req, res, next) => {
   const token = readCookie(req.get("cookie"), appConf.sessionCookie);
   res.locals.user_id = (token && readSessionToken(token, getConfig(req).SESSION_SECRET)) || null;
   next();
 };
+
+export const Session: RequestHandler = (req, res, next) =>
+  OptionalSession(req, res, () => next(res.locals.user_id ? undefined : ApiError.unauthorized("Please sign in")));
 
 export const SameOriginJson: RequestHandler = (req, _res, next) => {
   if (!getConfig(req).CORS_ORIGINS.includes(req.get("origin") ?? "")) {

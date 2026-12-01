@@ -83,7 +83,14 @@ export type Purchase = z.infer<typeof Purchase>;
 export const CreateOrderRequest = z.object({
   items: z.array(CartItem),
   promotions: z.array(PromotionCartItem).optional(),
-  recipient: Recipient,
+  // Capped for new orders only (stored ones may be longer): anyone can now order with any
+  // email (D23), and the names go into the email we send.
+  recipient: Recipient.extend({
+    first_name: z.string().trim().min(1).max(64),
+    last_name: z.string().trim().min(1).max(64),
+    nickname: z.string().trim().min(1).max(64),
+    line_id: z.string().trim().min(1).max(50).nullable().default(null),
+  }),
   shipping_address: Address,
   slip_qr_data: SlipQrData,
   /** The privacy policy version the buyer ticked "accepted" for (D20, PRIVACY_VERSION). */
