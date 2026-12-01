@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from "react";
 import {
   CreateOrderRequest,
   formatThaiAddress,
@@ -21,6 +21,7 @@ import { Button, CartSummary, CartTicket, Dialog, Input, PaymentQR, readSlipQr, 
 import type { z } from "zod";
 import { track, flush } from "../../lib/analytics";
 import { ApiError, clientApi } from "../../lib/api";
+import { isInAppBrowser } from "../../lib/inAppBrowser";
 import { GoogleSignIn } from "./GoogleSignIn";
 
 const detailsSchema = CreateOrderRequest.pick({ recipient: true, shipping_address: true });
@@ -33,6 +34,10 @@ const QR_NOT_READ = "อ่าน QR จากสลิปไม่ได้ ล
 const PAID_OUT_OF_STOCK = "สินค้าบางรายการหมดก่อนบันทึกคำสั่งซื้อ ร้านจะติดต่อทาง LINE เพื่อคืนเงินที่โอนมา";
 const SIGNED_OUT = "หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบอีกครั้ง";
 const NO_TAMBON = "ไม่พบตำบลของรหัสไปรษณีย์นี้";
+// D23: details typed by hand instead of Google sign-in.
+const FILL_MANUALLY = "หรือกรอกข้อมูลด้วยตัวเอง";
+const CHECK_EMAIL = "กรุณาตรวจสอบความถูกต้อง";
+const RATE_LIMITED = "มีออเดอร์มากเกินไปในเครือข่ายนี้ กรุณาลองอีกครั้ง";
 // Form errors in the buyer's words; the schema's own messages are for developers.
 const REQUIRED = "กรุณากรอกช่องนี้";
 const CHOOSE_TAMBON = "กรุณาเลือกตำบล/แขวง";
@@ -47,7 +52,7 @@ const cartUpdated = (names: string) => `สินค้าบางรายก�
 const STOCK_CHECK_MS = 15_000;
 
 const EMPTY = {
-  first_name: "", last_name: "", nickname: "", phone: "", line_id: "",
+  first_name: "", last_name: "", nickname: "", phone: "", line_id: "", email: "",
   postal_code: "", tambon: "", amphoe: "", province: "", details: "",
 };
 type Details = typeof EMPTY;
@@ -61,6 +66,7 @@ function toDetails(me: MeResponse): Details {
 
 function errorText(cause: unknown): string {
   if (cause instanceof ApiError && cause.code === "OUT_OF_STOCK") return OUT_OF_STOCK;
+  if (cause instanceof ApiError && cause.code === "RATE_LIMITED") return RATE_LIMITED;
   return cause instanceof Error ? cause.message : String(cause);
 }
 
@@ -69,6 +75,8 @@ const cartRequest = (lines: CartLine[], sets: CartSet[]) => ({
   items: lines.map(({ product_id, variant_id, count }) => ({ product_id, variant_id, count })),
   promotions: sets.map(setRequest),
 });
+
+const noSubscribe = () => () => {};
 
 function focusStep(step: number) {
   requestAnimationFrame(() => document.getElementById(`step-${step}`)?.focus());
@@ -91,6 +99,11 @@ export default function Checkout() {
   const hasItems = lines.length + sets.length > 0;
   // undefined while GET /me is loading, null when signed out.
   const [me, setMe] = useState<MeResponse | null>();
+  // D23: signed out, the buyer may type their details, email included. Inside Instagram or LINE
+  // Google sign-in fails, so that is the only way there. False on the server, which can't know.
+  const inApp = useSyncExternalStore(noSubscribe, () => isInAppBrowser(navigator.userAgent), () => false);
+  const [manualChosen, setManualChosen] = useState(false);
+  const manual = manualChosen || inApp;
   const [values, setValues] = useState<Details>(EMPTY);
   const [places, setPlaces] = useState<{ code: string; list?: PostcodeLookupResponse; error?: string }>();
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({});
@@ -234,10 +247,10 @@ export default function Checkout() {
 
   function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!quote || !me) return;
+    if (!quote || !(me || manual)) return;
     const parsed = detailsSchema.safeParse({
       // Spaces and dashes are how people write phone numbers ("081-234-5678"); the number is the digits.
-      recipient: { ...values, phone: values.phone.replace(/[\s-]/g, ""), line_id: values.line_id || null, email: me.email },
+      recipient: { ...values, phone: values.phone.replace(/[\s-]/g, ""), line_id: values.line_id || null, email: me?.email ?? values.email },
       // Tambon, amphoe and province only ever come from the lookup of this postcode.
       shipping_address: { details: values.details, postal_code: values.postal_code, ...EMPTY_PLACE, ...place },
     });
@@ -351,7 +364,7 @@ export default function Checkout() {
 
           <section hidden={step !== 1} aria-labelledby="step-1" aria-busy={me === undefined}>
             <h2 id="step-1" tabIndex={-1} className="mb-4 text-h3">① กรอกข้อมูล</h2>
-            {me === null ? (
+            {me === null && !manual ? (
               <>
                 <p className="mb-4">เข้าสู่ระบบด้วย Google ก่อนกรอกข้อมูล</p>
                 <GoogleSignIn onToken={signIn} />
@@ -362,8 +375,11 @@ export default function Checkout() {
                     อ่านนโยบายความเป็นส่วนตัว
                   </a>
                 </p>
+                <button type="button" onClick={() => { setManualChosen(true); focusStep(1); }} className="mt-4 inline-flex min-h-11 items-center text-gold underline underline-offset-2">
+                  {FILL_MANUALLY}
+                </button>
               </>
-            ) : me ? (
+            ) : me || manual ? (
               <form noValidate onSubmit={next}>
                 <fieldset className="grid min-w-0 gap-4 sm:grid-cols-2">
                   <Input {...field("first_name")} label="ชื่อ" autoComplete="given-name" required />
@@ -371,7 +387,15 @@ export default function Checkout() {
                   <Input {...field("nickname")} label="ชื่อเล่น" autoComplete="nickname" required />
                   <Input {...field("phone")} label="เบอร์โทร" type="tel" autoComplete="tel" required />
                   <Input {...field("line_id")} label="LINE ID" />
-                  <Input name="email" label="อีเมล" type="email" value={me.email} readOnly />
+                  {me ? (
+                    <Input name="email" label="อีเมล" type="email" value={me.email} readOnly />
+                  ) : (
+                    // TODO(privacy copy): /privacy says the email comes from Google; it should cover a typed one too (D23).
+                    <div className="flex flex-col gap-2">
+                      <Input {...field("email")} label="อีเมล" type="email" inputMode="email" autoComplete="email" required />
+                      <p className="text-small text-fg-2">{CHECK_EMAIL}</p>
+                    </div>
+                  )}
                 </fieldset>
 
                 <fieldset className="mt-6 grid min-w-0 gap-4 sm:grid-cols-2">
@@ -458,7 +482,7 @@ export default function Checkout() {
               {`หมายเลขคำสั่งซื้อ ${shortOrderId(placed)}`}
             </p>
             <p className="text-fg-2">
-              {`ระบบจะส่งอีเมลยืนยันไปที่ ${me?.email ?? ""}`}
+              {`ระบบจะส่งอีเมลยืนยันไปที่ ${checked?.recipient.email ?? ""}`}
             </p>
           </div>
         ) : null}

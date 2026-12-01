@@ -72,6 +72,8 @@ export const Purchase = z.object({
   // TODO(CEO question 30): which carrier is used for tracking_provider?
   tracking_provider: z.string().nullable(),
   tracking_id: z.string().nullable(),
+  // D23: an email to recipient.email bounced (Resend webhook). Orders from before have no field.
+  email_invalid: z.boolean().default(false),
   status: OrderStatus,
   created_at: IsoDateTime,
 });

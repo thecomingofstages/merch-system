@@ -217,6 +217,7 @@ export default function OrdersPage() {
                         >
                           {buyerText}
                         </Link>
+                        {order.email_invalid ? <span className="ml-2 rounded-sm border border-danger px-2 py-0.5 text-small text-danger">{COPY.invalidEmail}</span> : null}
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums text-fg">
                         {orderItemCount(order)}

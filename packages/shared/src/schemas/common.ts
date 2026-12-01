@@ -71,6 +71,7 @@ export const ErrorCode = z.enum([
   "NOT_PENDING",
   "BUY_LIMIT",
   "UNAVAILABLE",
+  "RATE_LIMITED",
   "INTERNAL",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

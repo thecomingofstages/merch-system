@@ -306,7 +306,10 @@ export default function OrderDetailPage() {
 
             <div className="flex flex-col gap-0.5 sm:col-span-2">
               <dt className="text-fg-2">{COPY.buyerEmailLabel}</dt>
-              <dd className="break-all font-medium text-fg">{order.recipient.email}</dd>
+              <dd className="flex flex-wrap items-center gap-2 break-all font-medium text-fg">
+                {order.recipient.email}
+                {order.email_invalid ? <span className="rounded-sm border border-danger px-2 py-0.5 text-small text-danger">{COPY.invalidEmail}</span> : null}
+              </dd>
             </div>
 
             {formattedAddress ? (

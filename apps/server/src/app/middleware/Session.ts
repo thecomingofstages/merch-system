@@ -26,6 +26,13 @@ export const Session: RequestHandler = (req, res, next) => {
   next();
 };
 
+/** Like Session, but without a valid session the request goes on with no user (D23: orders typed by hand). */
+export const OptionalSession: RequestHandler = (req, res, next) => {
+  const token = readCookie(req.get("cookie"), appConf.sessionCookie);
+  res.locals.user_id = (token && readSessionToken(token, getConfig(req).SESSION_SECRET)) || null;
+  next();
+};
+
 export const SameOriginJson: RequestHandler = (req, _res, next) => {
   if (!getConfig(req).CORS_ORIGINS.includes(req.get("origin") ?? "")) {
     return next(new ApiError(403, "FORBIDDEN", "Origin not allowed"));

@@ -31,6 +31,11 @@
 			"service": "merch-client"
 		}
 	],
+	// D23: orders per network, checked in app/api/[...path]. Cloudflare only counts per 10 or 60 s.
+	// The namespace_id is any number unique in the account.
+	"ratelimits": [
+		{ "name": "ORDER_LIMIT", "namespace_id": "2301", "simple": { "limit": 5, "period": 60 } }
+	],
 	"observability": {
 		"enabled": true
 	},
