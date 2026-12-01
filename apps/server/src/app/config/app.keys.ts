@@ -18,4 +18,6 @@ export const appKeysSchema = z.object({
   SESSION_SECRET: z.string().min(32, "use at least 32 random characters"),
   /** Sends the buyer's emails (2.5, S10). */
   RESEND_API_KEY: z.string().trim().min(1),
+  /** Checks Resend's bounce webhook (D23). Optional, so a deploy before it is set still starts; the webhook answers 503 until then. */
+  RESEND_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
 });

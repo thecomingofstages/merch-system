@@ -36,6 +36,7 @@ describe("email.helper (2.5)", () => {
     expect(mail).toMatchObject({ from: "TCOS Merchandise <shop@example.test>", to: "buyer@example.com", subject: "ยืนยันคำสั่งซื้อ : Order #3F8BEB" });
     expect(mail.attachments).toEqual([expect.objectContaining({ contentId: "logo", contentType: "image/png" })]);
     expect(mail.html).toContain('src="cid:logo"');
+    expect(mail.tags).toEqual([{ name: "order_id", value: order._id }]); // a bounce finds its order (D23)
     expect(mail.text.split("\n")[0]).toBe("คุณ <b>Ann</b> Lee เราได้รับคำสั่งซื้อแล้ว");
     expect(mail.text).toContain("Shirt (M) ×2  ฿500");
     expect(mail.text).toContain("ยอดรวม: ฿1,159");

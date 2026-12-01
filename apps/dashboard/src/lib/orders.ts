@@ -4,9 +4,10 @@ import { ApiError } from "@/lib/api";
 
 /**
  * True when the purchase record comes from an on-site POS sale rather than the online shop.
+ * Not `users === null`: an online order typed by hand has no user either (D23).
  */
-export function isPosSale(order: Purchase): boolean {
-  return order.pos_id !== null || order.users === null;
+export function isPosSale(order: Pick<Purchase, "pos_id" | "recipient">): boolean {
+  return order.pos_id !== null || order.recipient === null;
 }
 
 /**
@@ -85,9 +86,9 @@ export function formatBangkokDateTime(iso: string): string {
 }
 
 export function formatBuyerSummary(
-  order: Pick<Purchase, "pos_id" | "users" | "recipient">,
+  order: Pick<Purchase, "pos_id" | "recipient">,
 ): string {
-  if (isPosSale(order as Purchase)) {
+  if (isPosSale(order)) {
     return COPY.channelPos;
   }
   if (!order.recipient) {

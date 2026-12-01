@@ -149,6 +149,17 @@ describe.skipIf(!uri)("POST /orders (S5)", { timeout: 60_000 }, () => {
     expect((await post(order(shirtItems, slip))).body.error.code).toBe("DUPLICATE_SLIP");
   });
 
+  it("without a session: keeps the typed email, links no user, and changes no user (D23)", async () => {
+    const res = await request(app)
+      .post("/orders")
+      .set("Origin", testConfig.CORS_ORIGINS[0]!)
+      .send({ ...order([{ product_id: productId, variant_id: shirt, count: 1 }]), recipient: { ...recipient, first_name: `${tag}-guest`, email: `${tag}-Guest@Example.com` } });
+    expect(res.status).toBe(201);
+    const saved = await m.Purchase.findById(res.body._id).lean();
+    expect(saved).toMatchObject({ users: null, pos_id: null, email_invalid: false, recipient: { email: `${tag}-guest@example.com` } });
+    expect(await m.User.exists({ $or: [{ email: `${tag}-guest@example.com` }, { first_name: `${tag}-guest` }] })).toBeNull();
+  });
+
   it("enforces buy_limit, also when a variant is split over two lines", async () => {
     const line = { product_id: productId, variant_id: shirt, count: 2 };
     const res = await post(order([line, { ...line, count: 1 }]));

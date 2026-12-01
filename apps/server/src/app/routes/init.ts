@@ -18,6 +18,7 @@ import { healthRoute } from "./health.route";
 import { orderRoute } from "./order.route";
 import { posRoute } from "./pos.route";
 import { publicRoute } from "./public.route";
+import { webhookRoute } from "./webhook.route";
 
 export function initRoutes(): Router {
   const api = Router();
@@ -29,6 +30,7 @@ export function initRoutes(): Router {
   api.use(orderRoute);
   api.use(analyticsRoute);
   api.use(posRoute);
+  api.use(webhookRoute);
 
   // Admin (F6): every /admin/* path needs ADMIN_ACCESS_TOKEN, even ones that do not exist.
   // Admin routers mount after Auth (S2, S7, S8).

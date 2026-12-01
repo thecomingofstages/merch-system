@@ -1,6 +1,8 @@
 /**
  * Online orders (S5). One transaction: price from the database, take the stock, save
  * the order, save the buyer's details. If any step fails, nothing is kept (docs/BACKEND.md "Business rules").
+ * Without a session (D23) the order keeps the typed email and no user changes: an unchecked
+ * email must never fill someone else's autofill.
  */
 import { stockDemand, type CreateOrderRequest, type CreateOrderResponse, type QuoteLine, type QuotePromotion } from "@merch/shared";
 import type { Connection } from "mongoose";
@@ -17,7 +19,7 @@ type Order = z.output<typeof CreateOrderRequest>;
 export async function createOrder(
   m: Models,
   db: Connection,
-  userId: string,
+  userId: string | null,
   body: Order,
   config: Pick<Config, "SHIPPING_FEE" | "RESEND_API_KEY" | "EMAIL_FROM">,
 ): Promise<CreateOrderResponse> {
@@ -25,21 +27,20 @@ export async function createOrder(
     // withTransaction retries the whole callback on a write conflict, so when two
     // orders race for the last item the loser re-runs, finds no stock, and gets 409.
     const { response, order } = await db.transaction(async (session) => {
-      const user = await m.User.findById(userId).session(session);
-      if (!user) throw ApiError.unauthorized("Please sign in");
+      const user = userId ? await m.User.findById(userId).session(session) : null;
+      if (userId && !user) throw ApiError.unauthorized("Please sign in");
       const priced = await priceCart(m, { channel: "ONLINE", items: body.items, promotions: body.promotions }, config, session);
       await deductOnlineStock(m, stockDemand(priced.lines, priced.promotions), session);
       const [order] = await m.Purchase.create(
         [
           {
-            users: user._id,
+            users: user?._id ?? null,
             products: groupByProduct(priced.lines),
             promotions: purchaseSets(priced.promotions),
             original_price: priced.subtotal,
             discount: priced.discount,
             shipping_fee: priced.shipping_fee,
-            // The email is the signed-in one, whatever was sent (the form's field is read-only).
-            recipient: { ...body.recipient, email: user.email },
+            recipient: recipientOf(body, user),
             shipping_address: body.shipping_address,
             slip_qr_data: body.slip_qr_data,
             privacy_accepted: { version: body.privacy_version, at: new Date() },
@@ -49,9 +50,11 @@ export async function createOrder(
         { session },
       );
       // Autofill for the next sign-in. Only the buyer's own order changes these (S6).
-      const { first_name, last_name, nickname, phone, line_id } = body.recipient;
-      user.set({ first_name, last_name, nickname, phone, line_id, address: body.shipping_address });
-      await user.save({ session });
+      if (user) {
+        const { first_name, last_name, nickname, phone, line_id } = body.recipient;
+        user.set({ first_name, last_name, nickname, phone, line_id, address: body.shipping_address });
+        await user.save({ session });
+      }
       const response: CreateOrderResponse = {
         _id: String(order!._id),
         status: "ORDERED",
@@ -74,6 +77,9 @@ export async function createOrder(
   }
 }
 
+/** Signed in, the email is the Google one, whatever was sent (the form's field is read-only). */
+const recipientOf = (body: Order, user: { email: string } | null) => ({ ...body.recipient, email: user?.email ?? body.recipient.email });
+
 const duplicateSlip = () => ApiError.conflict("DUPLICATE_SLIP", "This slip has already been used for an order");
 
 /**
@@ -81,19 +87,19 @@ const duplicateSlip = () => ApiError.conflict("DUPLICATE_SLIP", "This slip has a
  * has already been paid. Keep it, stock untouched, as REFUND_DUE: the admin refunds over
  * LINE (D11). It holds the slip, so the same slip can't pay another order.
  */
-async function saveRefundDue(m: Models, userId: string, body: Order, config: Pick<Config, "SHIPPING_FEE">) {
+async function saveRefundDue(m: Models, userId: string | null, body: Order, config: Pick<Config, "SHIPPING_FEE">) {
   try {
-    const user = await m.User.findById(userId).lean();
-    if (!user) return;
+    const user = userId ? await m.User.findById(userId).lean() : null;
+    if (userId && !user) return;
     const priced = await priceCart(m, { channel: "ONLINE", items: body.items, promotions: body.promotions }, config, null, false);
     await m.Purchase.create({
-      users: user._id,
+      users: user?._id ?? null,
       products: groupByProduct(priced.lines),
       promotions: purchaseSets(priced.promotions),
       original_price: priced.subtotal,
       discount: priced.discount,
       shipping_fee: priced.shipping_fee,
-      recipient: { ...body.recipient, email: user.email },
+      recipient: recipientOf(body, user),
       shipping_address: body.shipping_address,
       slip_qr_data: body.slip_qr_data,
       verify_method: "QR",

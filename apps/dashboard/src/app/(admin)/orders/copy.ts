@@ -62,6 +62,8 @@ export const COPY = {
   buyerEmailLabel: "Email",
   shippingAddressLabel: "Shipping address",
   noValue: "-",
+  // D23: an email to the buyer bounced; reach them by phone or LINE.
+  invalidEmail: "Invalid Email",
 
   // Copy button
   copyButton: "Copy",

@@ -63,7 +63,7 @@ const setSchema = new Schema(
 
 export const purchaseSchema = new Schema(
   {
-    users: { type: Schema.Types.ObjectId, ref: "User", default: null }, // null = POS
+    users: { type: Schema.Types.ObjectId, ref: "User", default: null }, // null = POS, or an online order typed by hand (D23); pos_id tells them apart
     products: { type: [lineSchema], required: true },
     promotions: { type: [setSchema], default: [] },
     original_price: { type: Number, required: true, min: 0, validate: Number.isInteger },
@@ -81,6 +81,8 @@ export const purchaseSchema = new Schema(
     pos_id: { type: Schema.Types.ObjectId, ref: "Pos", default: null },
     tracking_provider: { type: String, default: null },
     tracking_id: { type: String, default: null },
+    // D23: an email to recipient.email bounced, so the team reaches the buyer by phone or LINE.
+    email_invalid: { type: Boolean, default: false },
     status: { type: String, enum: ["ORDERED", "SHIPPING", "ARRIVED"], default: "ORDERED" },
     created_at: { type: Date, default: Date.now, immutable: true },
   },

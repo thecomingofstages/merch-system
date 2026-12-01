@@ -11,11 +11,14 @@ import helmet from "helmet";
 import { appConf } from "../config/app.conf";
 import type { Config } from "../config/init";
 
+export type RawBody = { rawBody?: Buffer };
+
 export function Security(app: Express, config: Config) {
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors(config.CORS_ORIGINS));
-  app.use(express.json({ limit: appConf.jsonLimit }));
+  // The raw bytes too: a webhook's signature is over them, not over re-serialised JSON (D23).
+  app.use(express.json({ limit: appConf.jsonLimit, verify: (req, _res, buf) => ((req as RawBody).rawBody = buf) }));
 }
 
 function cors(allowed: string[]): RequestHandler {

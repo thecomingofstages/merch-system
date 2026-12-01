@@ -19,6 +19,8 @@ SHIPPING_FEE=
 RESEND_API_KEY=
 # A sender on the domain verified in Resend, e.g. Shop <shop@example.com>
 EMAIL_FROM=
+# Optional (D23): the signing secret (whsec_...) of the Resend webhook for bounces
+RESEND_WEBHOOK_SECRET=
 # The custom domain of the R2 images bucket (D17), e.g. https://images.example.com.
 # `wrangler dev` stores uploads in a local bucket, which this domain does not serve.
 IMAGES_PUBLIC_URL=

@@ -232,6 +232,8 @@ async function send(config: EmailConfig, kind: "confirmation" | "shipping", orde
       subject,
       html,
       text,
+      // Comes back in Resend's webhook, so a bounce finds its order (D23).
+      tags: [{ name: "order_id", value: orderId }],
       // The logo, shown by <img src="cid:logo">: inside the email, as no public address is known.
       attachments: [{ filename: "logo.png", content: EMAIL_LOGO_PNG_BASE64, contentType: "image/png", contentId: "logo" }],
     });

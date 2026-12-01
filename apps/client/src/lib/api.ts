@@ -140,7 +140,7 @@ export async function createOrder(body: CreateOrderRequest): Promise<CreateOrder
       const issue = parsed.error.issues[0];
       throw new ApiError(400, "VALIDATION", issue ? `${issue.path.join(".")}: ${issue.message}` : "Invalid order");
     }
-    requireFixtureSession();
+    // No session needed: details may be typed by hand (D23), as on the server.
     if (fixtureSlips.has(parsed.data.slip_qr_data)) {
       throw new ApiError(409, "DUPLICATE_SLIP", "This slip already paid another order");
     }
