@@ -35,7 +35,7 @@ const PAID_OUT_OF_STOCK = "สินค้าบางรายการหม�
 const SIGNED_OUT = "หมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบอีกครั้ง";
 const NO_TAMBON = "ไม่พบตำบลของรหัสไปรษณีย์นี้";
 // D23: details typed by hand instead of Google sign-in.
-const FILL_MANUALLY = "หรือกรอกข้อมูลด้วยตัวเอง";
+const FILL_MANUALLY = "กรอกข้อมูลด้วยตัวเอง";
 const CHECK_EMAIL = "กรุณาตรวจสอบความถูกต้อง";
 const RATE_LIMITED = "มีออเดอร์มากเกินไปในเครือข่ายนี้ กรุณาลองอีกครั้ง";
 // Form errors in the buyer's words; the schema's own messages are for developers.
@@ -367,7 +367,13 @@ export default function Checkout() {
             {me === null && !manual ? (
               <>
                 <p className="mb-4">เข้าสู่ระบบด้วย Google ก่อนกรอกข้อมูล</p>
-                <GoogleSignIn onToken={signIn} />
+                {/* Two equal ways in, side by side; they stack on a narrow phone. */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <GoogleSignIn onToken={signIn} />
+                  <Button variant="secondary" onClick={() => { setManualChosen(true); focusStep(1); }}>
+                    {FILL_MANUALLY}
+                  </Button>
+                </div>
                 {/* PDPA s.23: the notice comes at or before collection, and signing in collects the email. */}
                 <p className="mt-4 text-small text-fg-2">
                   ร้านจะเก็บอีเมลและชื่อจากบัญชี Google ของคุณ{" "}
@@ -375,9 +381,6 @@ export default function Checkout() {
                     อ่านนโยบายความเป็นส่วนตัว
                   </a>
                 </p>
-                <button type="button" onClick={() => { setManualChosen(true); focusStep(1); }} className="mt-4 inline-flex min-h-11 items-center text-gold underline underline-offset-2">
-                  {FILL_MANUALLY}
-                </button>
               </>
             ) : me || manual ? (
               <form noValidate onSubmit={next}>
