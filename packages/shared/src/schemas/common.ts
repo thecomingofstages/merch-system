@@ -29,6 +29,9 @@ export type ThaiPhone = z.infer<typeof ThaiPhone>;
  * app). Not blank, and short enough to draw as a QR again: a QR holds ~2,900 characters at
  * most, real slip payloads are under 100.
  */
+/** A random id the POS makes for one sale and repeats on every retry of it, so a lost reply can't save the sale twice. */
+export const SaleId = z.string().regex(/^[0-9a-f]{32}$/, "must be 32 hex characters");
+
 export const SlipQrData = z.string().min(1).max(500).refine((s) => s.trim() !== "", "must not be blank");
 
 /** 5-digit Thai postal code. */

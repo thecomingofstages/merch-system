@@ -138,5 +138,7 @@ export const purchaseSets = (sets: QuotePromotion[]) =>
     })),
   }));
 
-export const isDuplicateSlip = (err: unknown) =>
-  (err as { code?: number })?.code === 11000 && "slip_qr_data" in ((err as { keyPattern?: object }).keyPattern ?? {});
+export const isDuplicateKey = (err: unknown, field: string) =>
+  (err as { code?: number })?.code === 11000 && field in ((err as { keyPattern?: object }).keyPattern ?? {});
+
+export const isDuplicateSlip = (err: unknown) => isDuplicateKey(err, "slip_qr_data");

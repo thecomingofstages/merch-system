@@ -73,6 +73,8 @@ export const purchaseSchema = new Schema(
     shipping_address: { type: addressSchema, default: null },
     // No default: a sale without a slip leaves the field out, never null (see the index below).
     slip_qr_data: { type: String },
+    // POS sales: the id the POS made for this sale, so a retry finds it instead of saving it again (D25).
+    sale_id: { type: String },
     // Online orders: which privacy policy the buyer accepted, and when (D20). Null on POS sales.
     privacy_accepted: { type: new Schema({ version: { type: String, required: true }, at: { type: Date, required: true } }, { _id: false }), default: null },
     verify_method: { type: String, enum: ["QR", "MANUAL", "CASH"], required: true },
@@ -94,6 +96,8 @@ purchaseSchema.index(
   { slip_qr_data: 1 },
   { unique: true, partialFilterExpression: { slip_qr_data: { $type: "string" } } },
 );
+// One POS sale id, one sale. Partial for the same reason: online orders and old sales have none.
+purchaseSchema.index({ sale_id: 1 }, { unique: true, partialFilterExpression: { sale_id: { $type: "string" } } });
 purchaseSchema.index({ status: 1, created_at: -1 });
 purchaseSchema.index({ payment_status: 1, created_at: -1 });
 purchaseSchema.index({ pos_id: 1 });

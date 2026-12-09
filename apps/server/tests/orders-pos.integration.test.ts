@@ -2,6 +2,7 @@
  * S7, S8 and S9 through the routes, against a real database. Runs only when
  * MONGODB_URI_TEST is set (never the production database).
  */
+import { randomBytes } from "node:crypto";
 import mongoose, { type Connection } from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -274,6 +275,43 @@ describe.skipIf(!uri)("admin orders, POS management, POS sales (S7–S9)", { tim
       expect(results.find((r) => r.status === 409)!.body.error.code).toBe("OUT_OF_STOCK");
       expect(await atPos()).toBe(0);
       await m.Pos.updateOne({ _id: posId }, { $set: { "products.0.variants.0.pos_stock": 2 } });
+    });
+
+    it("a repeated sale_id answers with the first sale and takes no more stock (D25)", async () => {
+      const original = await atPos();
+      await m.Pos.updateOne({ _id: posId }, { $set: { "products.0.variants.0.pos_stock": 10 } });
+      for (const how of [{ verify_method: "MANUAL" }, { verify_method: "CASH" }, { verify_method: "QR", slip_qr_data: slip("idem") }]) {
+        const sale_id = randomBytes(16).toString("hex");
+        const body = { items: [item(1)], sale_id, ...how };
+        const before = await atPos();
+        const first = await sale(body);
+        const again = await sale(body);
+        expect([first.status, again.status]).toEqual([201, 201]);
+        expect(again.body).toEqual(first.body);
+        expect(await atPos()).toBe(before - 1);
+        expect(await m.Purchase.countDocuments({ sale_id })).toBe(1);
+      }
+      await m.Pos.updateOne({ _id: posId }, { $set: { "products.0.variants.0.pos_stock": original } });
+    });
+
+    it("two requests with one sale_id at the same time save the sale once (D25)", async () => {
+      const original = await atPos();
+      await m.Pos.updateOne({ _id: posId }, { $set: { "products.0.variants.0.pos_stock": 10 } });
+      for (const how of [{ verify_method: "CASH" }, { verify_method: "QR", slip_qr_data: slip("idem-race") }]) {
+        const sale_id = randomBytes(16).toString("hex");
+        const body = { items: [item(1)], sale_id, ...how };
+        const before = await atPos();
+        const [a, b] = await Promise.all([sale(body), sale(body)]);
+        expect([a.status, b.status]).toEqual([201, 201]);
+        expect(a.body._id).toBe(b.body._id);
+        expect(await atPos()).toBe(before - 1);
+        expect(await m.Purchase.countDocuments({ sale_id })).toBe(1);
+      }
+      await m.Pos.updateOne({ _id: posId }, { $set: { "products.0.variants.0.pos_stock": original } });
+    });
+
+    it("a sale_id must be 32 hex characters", async () => {
+      expect((await sale({ items: [item(1)], verify_method: "CASH", sale_id: "nope" })).status).toBe(400);
     });
 
     it("a cash sale saves as VERIFIED with no slip_qr_data", async () => {

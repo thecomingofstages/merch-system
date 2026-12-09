@@ -7,7 +7,7 @@ import type { Connection, Types } from "mongoose";
 import type { Config } from "../config/init";
 import type { Models } from "../models";
 import { ApiError } from "../utils/ApiError";
-import { groupByProduct, isDuplicateSlip, purchaseSets } from "./order.helper";
+import { groupByProduct, isDuplicateKey, isDuplicateSlip, purchaseSets } from "./order.helper";
 import { priceCart } from "./pricing.helper";
 import { deductOnlineStock, deductPosStock, returnOnlineStock } from "./stock.helper";
 
@@ -88,7 +88,19 @@ export async function endSale(m: Models, db: Connection, id: Id) {
   });
 }
 
-/** A sale at the POS: priced by the server, paid in front of staff, so VERIFIED when saved. */
+/** What a saved sale answers: the same for the request that saved it and for any repeat of it (D25). */
+const saleResponse = (sale: { _id: unknown; verify_method: CreatePosSaleResponse["verify_method"]; original_price: number; discount: number; shipping_fee: number; created_at: Date }): CreatePosSaleResponse => ({
+  _id: String(sale._id),
+  verify_method: sale.verify_method,
+  payment_status: "VERIFIED",
+  subtotal: sale.original_price,
+  discount: sale.discount,
+  shipping_fee: sale.shipping_fee,
+  total: sale.original_price - sale.discount + sale.shipping_fee,
+  created_at: sale.created_at.toISOString(),
+});
+
+/** A sale at the POS: priced by the server, paid in front of staff, so VERIFIED when saved. A repeated `sale_id` answers with the sale it saved before, without saving or taking stock again. */
 export async function createSale(
   m: Models,
   db: Connection,
@@ -98,6 +110,10 @@ export async function createSale(
 ): Promise<CreatePosSaleResponse> {
   try {
     return await db.transaction(async (session) => {
+      if (body.sale_id) {
+        const done = await m.Purchase.findOne({ sale_id: body.sale_id, pos_id: id }).session(session).lean();
+        if (done) return saleResponse(done);
+      }
       const priced = await priceCart(m, { channel: "POS", pos_id: String(id), items: body.items, promotions: body.promotions }, config, session);
       await deductPosStock(m, id, stockDemand(priced.lines, priced.promotions), session);
       const [sale] = await m.Purchase.create(
@@ -111,6 +127,7 @@ export async function createSale(
             shipping_fee: priced.shipping_fee,
             // Left out for MANUAL and CASH, never null: see the slip index in purchase.model.ts.
             ...(body.verify_method === "QR" && { slip_qr_data: body.slip_qr_data }),
+            ...(body.sale_id && { sale_id: body.sale_id }),
             verify_method: body.verify_method,
             payment_status: "VERIFIED",
             verified_at: new Date(),
@@ -119,18 +136,16 @@ export async function createSale(
         ],
         { session },
       );
-      return {
-        _id: String(sale!._id),
-        verify_method: body.verify_method,
-        payment_status: "VERIFIED",
-        subtotal: priced.subtotal,
-        discount: priced.discount,
-        shipping_fee: priced.shipping_fee,
-        total: priced.total,
-        created_at: sale!.created_at.toISOString(),
-      };
+      return saleResponse(sale!);
     });
   } catch (err) {
+    // Two copies of one request met and the other saved first. The database names whichever
+    // unique index it checked first (a QR sale has two), so look for the saved sale either way.
+    if (body.sale_id && (isDuplicateKey(err, "sale_id") || isDuplicateSlip(err))) {
+      const done = await m.Purchase.findOne({ sale_id: body.sale_id, pos_id: id }).lean();
+      if (done) return saleResponse(done);
+    }
+    if (isDuplicateKey(err, "sale_id")) throw ApiError.validation("sale_id: already used by another POS");
     if (isDuplicateSlip(err)) throw ApiError.conflict("DUPLICATE_SLIP", "This slip has already been used");
     throw err;
   }

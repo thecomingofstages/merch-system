@@ -29,6 +29,13 @@ describe("models (S1)", () => {
     ]);
   });
 
+  it("sale_id is unique only for strings, so online orders and old sales never collide (D25)", () => {
+    expect(purchaseSchema.indexes()).toContainEqual([
+      { sale_id: 1 },
+      expect.objectContaining({ unique: true, partialFilterExpression: { sale_id: { $type: "string" } } }),
+    ]);
+  });
+
   it("a manual POS sale leaves slip_qr_data out", () => {
     const Purchase = models(mongoose.createConnection()).Purchase;
     const sale = new Purchase({ products: [], original_price: 0, shipping_fee: 0, verify_method: "MANUAL" });
