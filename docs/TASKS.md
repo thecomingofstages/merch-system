@@ -42,6 +42,7 @@ One brief per task. Hand a developer (or their AI tool) the brief together with 
 | D20 | **Privacy (PDPA):** the shop has a privacy notice at `/privacy` (Thai, then English), linked from every page's footer and next to the Google sign-in, since signing in collects the email (s.23: notice at or before collection). Controller: The Coming of Stages (เด็กไทยติดเวที), official_account@thecomingofstages.com. Orders rest on the sale (s.24(3)), so step ③ asks the buyer to tick that they read and accept the policy, not to "consent"; "สั่งซื้อ" stays disabled until then, and the order stores `privacy_accepted: { version, at }` (`PRIVACY_VERSION` in `@merch/shared`). Usage statistics are asked for separately, by a non-blocking banner on every shop page (`ConsentBanner`): yes and no look the same, nothing is tracked and no visitor id exists before a yes, the footer button "การเก็บสถิติการใช้งาน" asks again, and the server keeps the record (`analytics_consents`: visitor id, version, accepted / withdrawn time). A yes counts only once that record is saved. Retention: orders 1 year after the sale, accounts 1 year after the last order, statistics until the team deletes them or the visitor asks. TODO(retention job): nothing deletes them yet. Not legal advice: have someone who knows the PDPA read `/privacy` before launch. |
 | D21 | **Usage statistics:** a funnel per product (seen → opened → added to cart → checkout → ordered), counted as hits, sessions and visitors (the STAT A/B-testing lecture's denominators). Only after a recorded yes to the D20 question, checked on the device and again on the server (`409 NO_CONSENT`). A random visitor id, a session id that changes after 30 idle minutes, a step and a product; a purchase only labels the session (isPurchased), never tied to the order or the buyer. Kept until an admin deletes them on the dashboard's Analytics page (before a day, or all). Promotion sets are not counted separately. Days are Thailand days. |
 | D23 | **Ordering without Google sign-in:** Google blocks its sign-in inside Instagram's and LINE's browsers, where most buyers arrive. Step ① offers Google sign-in or, next to it, the button "กรอกข้อมูลด้วยตัวเอง" (details typed by hand, email included, with "กรุณาตรวจสอบความถูกต้อง" under the email). Inside Instagram, Facebook, LINE and TikTok only the typed form shows. `POST /orders` takes a session or none; without one the order keeps the typed email, links no user and changes no user (an unchecked email must never fill someone's autofill). A typo shows up as a bounce: Resend's webhook sets `email_invalid` on the order, the dashboard shows "Invalid Email", and the team reaches the buyer by phone or LINE. The shop's `/api` proxy allows 5 orders a minute per network (`429 RATE_LIMITED`, "มีออเดอร์มากเกินไปในเครือข่ายนี้ กรุณาลองอีกครั้ง"), since fake slips can hold stock until the team rejects them. TODO(privacy copy): `/privacy` still says the email comes from Google. |
+| D24 | **Cash at the POS:** decided by the project lead, before the CEO has answered question 25 (cash or PromptPay only), so that question stays open. The pay screen has a third way to finish: "Cash" saves the sale with `verify_method: CASH`, `VERIFIED`, and no `slip_qr_data`, like "Manual verify". Only the sale is recorded, not the amount handed over or the change. The POS stays anonymous (`users` null). |
 
 ## Open questions in these briefs
 
@@ -235,7 +236,7 @@ Leave these as `TODO(<question>)` until the project lead answers:
 ### 2.7 POS: pay screen
 - **Size:** M · **Depends on:** 2.6, 1.6, 1.7, S9 · **Owner:** FE3
 - **Read:** POC page 2, screen 2
-- **Done when:** both the camera scan and "Manual verify" save a sale and return to an empty sell screen.
+- **Done when:** the camera scan, "Manual verify" and "Cash" (D24) each save a sale and return to an empty sell screen.
 
 ### 2.8 Dashboard: Orders page
 - **Size:** M · **Depends on:** 1.8, S7, 2.4 · **Owner:** FE2
@@ -329,7 +330,7 @@ Leave these as `TODO(<question>)` until the project lead answers:
 
 ### S9. POS sales
 - **Size:** S · **Sprint:** 2 · **Depends on:** S8, S4 · **Owner:** BE
-- **Done when:** the same tests as S5 pass against `pos_stock`, a variant outside the POS's shops is rejected, no shipping is charged, and "Manual verify" saves `verify_method: MANUAL` with no `slip_qr_data` (two manual sales in a row both save).
+- **Done when:** the same tests as S5 pass against `pos_stock`, a variant outside the POS's shops is rejected, no shipping is charged, and "Manual verify" and "Cash" (D24) save `verify_method: MANUAL` / `CASH` with no `slip_qr_data` (two manual sales in a row both save).
 
 ### S10. Email calls
 - **Size:** S · **Sprint:** 2 · **Depends on:** 2.5, S7 · **Owner:** BE
@@ -426,4 +427,4 @@ Rough days per person (S = 1, M = 2.5), against 5 working days per sprint:
 **Critical path:** I1 → F1 → F3 → S1 → S4 → S5 → 1.5 (sprint 1 demo), then S8 → S9 → 2.7 (POS).
 
 ## Out of scope (marked in the POC)
-Sales dashboard, % or ฿-off promotions, shipping-fee setting, tracking provider and link, cash at POS, order statuses beyond `ORDERED` / `SHIPPING` / `ARRIVED`.
+Sales dashboard, % or ฿-off promotions, shipping-fee setting, tracking provider and link, order statuses beyond `ORDERED` / `SHIPPING` / `ARRIVED`.

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Address, baht, count, Email, IsoDateTime, objectId, SlipQrData, ThaiPhone } from "./common";
 import { CartItem, PromotionCartItem } from "./quote";
 
-export const VerifyMethod = z.enum(["QR", "MANUAL"]);
+export const VerifyMethod = z.enum(["QR", "MANUAL", "CASH"]);
 export type VerifyMethod = z.infer<typeof VerifyMethod>;
 
 /** REFUND_DUE: the buyer paid, but the stock ran out before the order was saved (refunded over LINE, outside the system). */

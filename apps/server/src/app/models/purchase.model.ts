@@ -75,7 +75,7 @@ export const purchaseSchema = new Schema(
     slip_qr_data: { type: String },
     // Online orders: which privacy policy the buyer accepted, and when (D20). Null on POS sales.
     privacy_accepted: { type: new Schema({ version: { type: String, required: true }, at: { type: Date, required: true } }, { _id: false }), default: null },
-    verify_method: { type: String, enum: ["QR", "MANUAL"], required: true },
+    verify_method: { type: String, enum: ["QR", "MANUAL", "CASH"], required: true },
     payment_status: { type: String, enum: ["PENDING_CHECK", "VERIFIED", "REJECTED", "REFUND_DUE"], default: "PENDING_CHECK" },
     verified_at: { type: Date, default: null },
     pos_id: { type: Schema.Types.ObjectId, ref: "Pos", default: null },
