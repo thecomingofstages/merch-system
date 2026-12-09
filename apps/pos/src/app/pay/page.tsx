@@ -28,6 +28,7 @@ export default function Pay() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
   const busy = useRef(false);
+  const lastSlip = useRef<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
 
   // The amount comes from POST /quote, so it follows the cart and the server's prices.
@@ -72,7 +73,16 @@ export default function Pay() {
     }
   }
 
-  const cameraError = useSlipQrCamera(video, (slip_qr_data) => void save({ verify_method: "QR", slip_qr_data }), saving || !quote || saved !== null || confirming !== null);
+  // The same slip stays in front of the camera after a refusal: send each payload once, or it loops.
+  const cameraError = useSlipQrCamera(
+    video,
+    (slip_qr_data) => {
+      if (busy.current || slip_qr_data === lastSlip.current) return;
+      lastSlip.current = slip_qr_data;
+      void save({ verify_method: "QR", slip_qr_data });
+    },
+    !quote || saved !== null || confirming !== null,
+  );
 
   const empty = cart.lines.length === 0 && cart.sets.length === 0;
 
@@ -82,7 +92,13 @@ export default function Pay() {
         <h1 id="summary" className="mb-4 font-display text-h3">
           ชำระเงิน
         </h1>
-        {empty ? (
+        {!posId ? (
+          <p>
+            <Link href="/" className="underline underline-offset-2">
+              {copy.chooseLocation}
+            </Link>
+          </p>
+        ) : empty ? (
           <p>{copy.empty}</p>
         ) : (
           <CartSummary lines={quote?.lines ?? cart.lines} sets={quote?.promotions ?? cart.sets} discount={quote?.discount} total={quote?.total} />
