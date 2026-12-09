@@ -276,6 +276,17 @@ describe.skipIf(!uri)("admin orders, POS management, POS sales (S7–S9)", { tim
       await m.Pos.updateOne({ _id: posId }, { $set: { "products.0.variants.0.pos_stock": 2 } });
     });
 
+    it("a cash sale saves as VERIFIED with no slip_qr_data", async () => {
+      const res = await sale({ items: [item(1)], verify_method: "CASH" });
+      expect(res.status).toBe(201);
+      expect(res.body.verify_method).toBe("CASH");
+      const saved = await m.Purchase.findById(res.body._id).lean();
+      expect(saved).not.toHaveProperty("slip_qr_data");
+      expect(saved?.payment_status).toBe("VERIFIED");
+      expect((await sale({ items: [item(1)], verify_method: "CASH", slip_qr_data: "x" })).status).toBe(400);
+      await m.Pos.updateOne({ _id: posId }, { $inc: { "products.0.variants.0.pos_stock": 1 } });
+    });
+
     it("needs a slip for QR, and refuses one for MANUAL", async () => {
       expect((await sale({ items: [item(1)], verify_method: "QR" })).status).toBe(400);
       expect((await sale({ items: [item(1)], verify_method: "MANUAL", slip_qr_data: "x" })).status).toBe(400);

@@ -55,7 +55,7 @@ export const TransferRequest = z.object({
 });
 export type TransferRequest = z.infer<typeof TransferRequest>;
 
-/** POST /pos/:id/sales: QR requires slip_qr_data; MANUAL must omit slip_qr_data. */
+/** POST /pos/:id/sales: QR requires slip_qr_data; MANUAL and CASH must omit it. */
 export const CreatePosSaleRequest = z
   .object({
     items: z.array(CartItem),
@@ -66,9 +66,9 @@ export const CreatePosSaleRequest = z
   .refine(
     (data) =>
       (data.verify_method === "QR" && typeof data.slip_qr_data === "string" && data.slip_qr_data.length > 0) ||
-      (data.verify_method === "MANUAL" && data.slip_qr_data === undefined),
+      (data.verify_method !== "QR" && data.slip_qr_data === undefined),
     {
-      message: "slip_qr_data is required for QR verification and must be omitted for MANUAL verification",
+      message: "slip_qr_data is required for QR verification and must be omitted for MANUAL and CASH sales",
       path: ["slip_qr_data"],
     },
   );

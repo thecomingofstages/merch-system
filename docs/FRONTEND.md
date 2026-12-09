@@ -55,7 +55,7 @@ apps/
 |---|---|---|
 | Rotate prompt | Shown in portrait | 2.6 |
 | Sell | POS location select (persisted in `localStorage`), product grid with `pos_stock`, `CartSummary` + Checkout | 2.6 |
-| Pay | `PaymentQR`, camera scan with `useSlipQrCamera`, Back, Manual verify (confirm dialog) → sale saved → back to Sell with an empty cart | 2.7 |
+| Pay | `PaymentQR`, camera scan with `useSlipQrCamera`, Back, Manual verify and Cash (each with a confirm dialog, D24) → sale saved → back to Sell with an empty cart | 2.7 |
 
 The POS never calls `apps/server` directly. Its browser calls the POS's own Next.js server (`/api/...`), which adds `ADMIN_ACCESS_TOKEN` from the VM's env and forwards the call (F7). Never put the token in a `NEXT_PUBLIC_` variable.
 

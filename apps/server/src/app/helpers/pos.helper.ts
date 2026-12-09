@@ -109,7 +109,7 @@ export async function createSale(
             original_price: priced.subtotal,
             discount: priced.discount,
             shipping_fee: priced.shipping_fee,
-            // Left out for MANUAL, never null: see the slip index in purchase.model.ts.
+            // Left out for MANUAL and CASH, never null: see the slip index in purchase.model.ts.
             ...(body.verify_method === "QR" && { slip_qr_data: body.slip_qr_data }),
             verify_method: body.verify_method,
             payment_status: "VERIFIED",
