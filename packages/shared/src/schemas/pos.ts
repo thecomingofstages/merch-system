@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { baht, count, IsoDateTime, objectId, SlipQrData } from "./common";
+import { baht, count, IsoDateTime, objectId, SaleId, SlipQrData } from "./common";
 import { VerifyMethod } from "./purchase";
 import { CartItem, PromotionCartItem } from "./quote";
 
@@ -62,6 +62,8 @@ export const CreatePosSaleRequest = z
     promotions: z.array(PromotionCartItem).optional(),
     verify_method: VerifyMethod,
     slip_qr_data: SlipQrData.optional(),
+    /** Repeating an id already saved answers with that sale and changes nothing (D25). */
+    sale_id: SaleId.optional(),
   })
   .refine(
     (data) =>

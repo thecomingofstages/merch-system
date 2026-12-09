@@ -8,6 +8,7 @@ import { Button, CartSummary, Dialog, PaymentQR, Price, useCart } from "@merch/u
 import { ApiError, posApi } from "../../lib/api";
 import { copy } from "../../lib/copy";
 import { POS_KEY } from "../../lib/posKey";
+import { forgetSaleId, saleIdFor } from "../../lib/saleId";
 import { useSlipQrCamera } from "../../lib/useSlipQrCamera";
 
 type Sale = Omit<CreatePosSaleRequest, "items" | "promotions">;
@@ -58,11 +59,12 @@ export default function Pay() {
     setSaving(true);
     setConfirming(null);
     try {
-      const done = await posApi.createSale(posId, {
-        items: cart.lines.map(({ product_id, variant_id, count }) => ({ product_id, variant_id, count })),
-        promotions: cart.sets.map(setRequest),
-        ...sale,
-      });
+      const items = cart.lines.map(({ product_id, variant_id, count }) => ({ product_id, variant_id, count }));
+      const promotions = cart.sets.map(setRequest);
+      // The same cart keeps its id, so a retry after a lost reply is answered with the saved sale (D25).
+      const sale_id = saleIdFor(JSON.stringify({ posId, items, promotions }));
+      const done = await posApi.createSale(posId, { items, promotions, sale_id, ...sale });
+      forgetSaleId();
       cart.clear(); // at once, so a reload can't sell the same cart twice
       setSaved(done.total);
     } catch (cause) {

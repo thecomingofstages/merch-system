@@ -12,4 +12,13 @@ describe("POS sale request (D24)", () => {
       expect(CreatePosSaleRequest.safeParse({ ...base, verify_method, slip_qr_data: "x" }).success).toBe(false);
     }
   });
+
+  it("takes a 32-hex sale_id, or none (D25)", () => {
+    const ok = { ...base, verify_method: "CASH" };
+    expect(CreatePosSaleRequest.safeParse({ ...ok, sale_id: "0123456789abcdef0123456789abcdef" }).success).toBe(true);
+    expect(CreatePosSaleRequest.safeParse(ok).success).toBe(true);
+    for (const sale_id of ["", "abc", "0123456789ABCDEF0123456789ABCDEF", "g".repeat(32), "a".repeat(33)]) {
+      expect(CreatePosSaleRequest.safeParse({ ...ok, sale_id }).success).toBe(false);
+    }
+  });
 });
